@@ -1,0 +1,58 @@
+#!/bin/bash
+
+echo "=== Debian 12 System-diag ==="
+echo "Start time: $(date)"
+echo
+
+# 1. SYSTEM INFORMATION
+echo "--- SYSTEM INFORMATION ---"
+echo "Host: $(hostname)"
+if command -v lsb_release &> /dev/null; then
+    echo "OS: $(lsb_release -d | cut -f2)"
+else
+    echo "OS: $(cat /etc/os-release | grep PRETTY_NAME | cut -d= -f2 | tr -d '\"')"
+fi
+echo "Kernel: $(uname -r)"
+echo "Architecture: $(uname -m)"
+echo "Uptime: $(uptime -p)"
+echo
+
+# 2. CPU LOAD
+echo "--- CPU LOAD ---"
+echo "CPU cores: $(nproc)"
+echo "CPU utilization:"
+if command -v mpstat &> /dev/null; then
+    mpstat 1 1 | grep -A 5 "Average"
+else
+    echo "Install 'sysstat' for detailed CPU statistics"
+    echo "Current load: $(top -bn1 | grep "Cpu(s)" | sed "s/.*, *\([0-9.]*\)%* id.*/\1/" | awk '{print 100 - $1"%"}')"
+fi
+echo "Top CPU processes:"
+ps aux --sort=-%cpu | head -6 | awk '{printf "PID: %s CPU: %s%% COMMAND: %s\n", $2, $3, $11}'
+echo
+
+# 3. MEMORY
+echo "--- MEMORY USAGE ---"
+free -h
+echo
+echo "Top memory processes:"
+ps aux --sort=-%mem | head -6 | awk '{printf "PID: %s MEM: %s%% COMMAND: %s\n", $2, $4, $11}'
+echo
+
+# 4. DISKS
+echo "--- DISK SPACE ---"
+df -h -x tmpfs -x devtmpfs
+echo
+echo "Largest files in root directory:"
+find / -type f -size +100M -exec du -h {} + 2>/dev/null | sort -hr | head -5
+echo
+
+# 5. NETWORK
+echo "--- NETWORK INTERFACES ---"
+ip -br addr show
+echo
+echo "Open ports:"
+ss -tuln | head -10
+echo
+
+echo "Diagnostic completed: $(date)"
